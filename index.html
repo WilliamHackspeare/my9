@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My 9 Maker</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500&family=Josefin+Sans:wght@400;700&family=VT323&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Archivo+Black&family=Archivo:wght@400;500;600;800&family=Space+Mono:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,400&family=DM+Sans:wght@500;700&family=Monoton&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: editor column (settings + nine slots) beside a sticky live poster preview; stacks on phones. */
 :root{
@@ -75,16 +75,18 @@ canvas{display:block;width:100%;height:auto;max-width:100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<link rel="stylesheet" href="maker.css">
 </head><body>
 <header class="top">
-  <h1>My 9 Maker</h1>
-  <p>Pick nine books, albums, games, films, or shows. Type a title and press Enter to find its cover, choose a style, and save the grid as a PNG.</p>
+  <h1>My <b>9</b> Maker</h1>
+  <p>Make a poster of nine books, albums, games, films, or shows. Pick a style and swap in your favourites.</p>
 </header>
 
-<div class="wrap">
+<nav class="jump" aria-label="Editor shortcuts"><a href="#preview">Preview</a><a href="#style">Style</a><a href="#list">List</a><button id="quickSave" class="btn">Save PNG</button></nav>
+<main class="wrap">
   <div class="stack">
     <section class="card">
-      <h2>What's on the list</h2>
+      <h2>Poster details</h2>
       <div class="row">
         <label class="f">Category
           <select id="cat">
@@ -93,7 +95,7 @@ canvas{display:block;width:100%;height:auto;max-width:100%}
           </select>
         </label>
         <label class="f" id="nounWrap" hidden>Plural noun<input type="text" id="noun" placeholder="Podcasts"></label>
-        <label class="f">Heading<input type="text" id="heading"></label>
+        <label class="f" id="headingWrap">Heading<input type="text" id="heading"></label>
       </div>
       <div class="row" style="margin-top:10px">
         <label class="f">Subtitle<input type="text" id="subtitle"></label>
@@ -102,33 +104,37 @@ canvas{display:block;width:100%;height:auto;max-width:100%}
     </section>
 
     <section class="card">
-      <h2>Style</h2>
+      <h2 id="style">Style</h2>
       <div class="themes" id="themes"></div>
-      <label class="chk"><input type="checkbox" id="nums" checked> Number the slots (the order means something)</label>
+      <label class="chk"><input type="checkbox" id="nums" checked> Show numbers</label>
     </section>
 
     <section class="card">
-      <h2>The nine</h2>
-      <p class="note" id="exampleNote" hidden>This is an example list. Replace the covers and titles with your own, or use Clear all to start from blank slots.</p>
+      <div class="section-head" id="list"><h2>Your nine</h2><span id="progress"></span><button class="ib" id="undo" disabled>Undo</button><button class="ib" id="clear">Clear all</button></div>
+      <p class="note" id="exampleNote" hidden>These are example books. Clear all to start a fresh list, or replace them one at a time.</p>
+      <p class="hint">Type a title and press Enter to find covers online. You can also tap a cover to upload a file, drag it here, or paste it into a row.</p>
+      <p id="storage" role="alert"></p>
       <div class="slots" id="slots"></div>
-      <p class="hint">Type a title and press Enter (or use Search) to look up covers. Each category starts with the best source for it, and the source menu has more: Open Library, Apple Music (with a choice of country store), MusicBrainz, Steam, TVmaze, Wikipedia in 14 languages, or a pasted image link. For books, "Other editions" shows more covers. You can also click the box to upload your own image, drop one on a row, or paste one while that row is selected.</p>
-      <div class="bar" style="margin-top:10px"><button class="ib" id="clear">Clear all</button></div>
-    </section>
+          </section>
   </div>
 
-  <div class="preview">
-    <div class="canvasbox"><canvas id="cv" width="2400" height="4000" aria-label="Poster preview"></canvas></div>
+  <section class="preview" id="preview" aria-label="Poster preview">
     <div class="bar">
       <button class="btn" id="save">Save PNG</button>
       <button class="btn ghost" id="open">Open full size</button>
-      <span class="status" id="status"></span>
+      <span id="size"></span>
     </div>
-  </div>
-</div>
+    <div class="canvasbox"><canvas id="cv" width="2400" height="4000" aria-label="Poster preview" role="img"></canvas></div>
+    <span class="status" id="status" role="status"></span>
+  </section>
+</main>
 
 <input type="file" id="file" accept="image/*" hidden>
-<div class="modal" id="modal" hidden><div class="in"><strong>Right-click or long-press the image to save it.</strong><img id="modalImg" alt="Your My 9 grid"><button class="btn ghost" id="closeModal">Close</button></div></div>
-
+<dialog class="modal" id="modal" aria-label="Full size poster"><div class="in">
+  <div class="bar"><strong>Long-press or right-click to save.</strong><button class="btn ghost" id="magnify">Actual size</button><button class="btn ghost" id="closeModal">Close</button></div>
+  <div class="enlarge" tabindex="0"><img id="modalImg" alt="Your My 9 grid"></div>
+</div></dialog>
+<script src="example.js"></script>
 <script>
 (() => {
 const W = 1200, S = 2;
@@ -156,7 +162,7 @@ const defaults = () => ({cat:'books', noun:'', heading:'', subtitle:'', hashtag:
   items: EXAMPLE.map(([src,title,sub]) => ({src,title,sub}))});
 
 let st = defaults();
-try { const s = JSON.parse(localStorage.getItem('my9maker-web') || 'null'); if (s && Array.isArray(s.items) && s.items.length === 9) st = Object.assign(defaults(), s); } catch {}
+try { const s = JSON.parse(localStorage.getItem('my9maker-web') || 'null'); if (s && Array.isArray(s.items) && s.items.length === 9 && Object.hasOwn(CATS,s.cat) && ['catalogue','nightsky','paperback','terminal','vinyl','postcard','arcade','handheld','clean'].includes(s.theme) && s.items.every(it=>it && ['title','src','sub'].every(k=>typeof it[k]==='string')) && ['heading','noun','subtitle','hashtag'].every(k=>typeof s[k]==='string')) st = Object.assign(defaults(), s); } catch {}
 
 const $ = id => document.getElementById(id);
 const noun = () => st.cat === 'custom' ? (st.noun.trim() || 'Things') : CATS[st.cat].noun;
@@ -166,12 +172,35 @@ const hashtag = () => st.hashtag.trim() || '#My9' + noun().replace(/\s+/g,'');
 
 /* ---------- images ---------- */
 const imgCache = new Map();
+const coverSource = src => EXAMPLE_COVERS[src] || src;
 function getImg(src){
   if (!src) return null;
   let e = imgCache.get(src);
-  if (!e) { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; e = {im, ok:false}; im.onload = () => { e.ok = true; schedule(); };
-    im.onerror = () => { if (/coverartarchive\.org\/.*front-1200$/.test(src) && !e.retried) { e.retried = true; im.src = src.replace('front-1200','front-500'); } };
-    im.src = src; imgCache.set(src, e); }
+  if(!e){
+    const im=new Image(),url=coverSource(src);
+    if(/^https?:/i.test(url))im.crossOrigin='anonymous';
+    e={im,ok:false,failed:false};
+    imgCache.set(src,e);
+    e.ready=new Promise(resolve=>{
+      const finish=ok=>{
+        if(!im.onload)return;
+        clearTimeout(timer);
+        im.onload=im.onerror=null;
+        e.ok=ok;e.failed=!ok;
+        schedule();resolve();
+      };
+      const timer=setTimeout(()=>finish(false),16000);
+      im.onload=()=>finish(im.naturalWidth>1&&im.naturalHeight>1);
+      im.onerror=()=>{
+        if(/coverartarchive\.org\/.*front-1200$/.test(src)&&!e.retried){
+          e.retried=true;im.src=src.replace('front-1200','front-500');
+        }else if(src.endsWith('library_600x900_2x.jpg')&&!e.retried){
+          e.retried=true;im.src=src.replace('_2x.jpg','.jpg');
+        }else finish(false);
+      };
+      im.src=url;
+    });
+  }
   return e.ok ? e.im : null;
 }
 function fileToSrc(file){
@@ -529,15 +558,45 @@ function render(){
     cx.restore();
   });
   T.footer(cx, gridBot, o);
+  $('size').textContent=cv.width+' × '+cv.height+' px';
+  $('progress').textContent=st.items.filter(it=>it.src).length+' / 9 covers';
+  cv.setAttribute('aria-label',o.heading+'. '+st.items.map((it,i)=>[i+1,it.title||'Untitled',it.sub].filter(Boolean).join(' ')).join('. '));
+  const missing=broken();
+  if(missing.length)$('status').textContent='Cover unavailable in '+missing.join(', ')+'. Upload a file or choose a different cover.';
 }
+function broken(){return st.items.flatMap((it,i)=>imgCache.get(it.src)?.failed?[i+1]:[])}
+
 let raf = 0;
 function schedule(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
 function persist(){
-  try { localStorage.setItem('my9maker-web', JSON.stringify(st)); }
-  catch { try { localStorage.setItem('my9maker-web', JSON.stringify({...st, items: st.items.map(i => ({...i, src: i.src.startsWith('data:') ? '' : i.src}))})); } catch {} }
+  try{
+    localStorage.setItem('my9maker-web',JSON.stringify(st));
+    $('storage').textContent='';
+  }catch{
+    $('storage').textContent='Browser storage is full or unavailable. Your latest changes will be lost on reload. Save a PNG before leaving.';
+  }
 }
-function changed(){ schedule(); persist(); }
-
+function changed(){
+  $('status').textContent='';
+  // Release full-size images that are no longer in the grid.
+  const active=new Set(st.items.map(it=>it.src));
+  for(const key of imgCache.keys())if(!active.has(key))imgCache.delete(key);
+  for(const key of filtCache.keys())if(!active.has(key.slice(key.indexOf('|')+1)))filtCache.delete(key);
+  schedule();persist();
+}
+const history=[];
+function checkpoint(){
+  history.push({items:st.items.map(it=>({...it})),example:st.example});
+  if(history.length>18)history.shift();
+  $('undo').disabled=false;
+  st.example=false;$('exampleNote').hidden=true;
+}
+$('undo').onclick=()=>{
+  if(!history.length)return;
+  Object.assign(st,history.pop());
+  $('undo').disabled=!history.length;
+  syncSettings();buildSlots();changed();
+};
 /* ---------- UI ---------- */
 function syncSettings(){
   $('cat').value = st.cat; $('nounWrap').hidden = st.cat !== 'custom'; $('noun').value = st.noun;
@@ -549,18 +608,31 @@ function syncSettings(){
 }
 Object.entries(THEMES).forEach(([k,t]) => {
   const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k;
-  b.innerHTML = `<span class="sw" style="background:${t.swatch[0]};color:${t.swatch[1]};font-family:'${t.swatch[3]}'">${t.swatch[2]}</span><span class="nm"></span><span class="su"></span>`;
+  b.innerHTML = `<span aria-hidden="true" class="sw" style="background:${t.swatch[0]};color:${t.swatch[1]};font-family:'${t.swatch[3]}'">${t.swatch[2]}</span><span><span class="nm"></span><span class="su"></span></span>`;
   b.querySelector('.nm').textContent = t.name; b.querySelector('.su').textContent = 'Suits ' + t.suits.toLowerCase();
   b.onclick = () => { st.theme = k; syncSettings(); changed(); };
   $('themes').appendChild(b);
 });
-$('cat').onchange = e => { st.cat = e.target.value; syncSettings(); buildSlots(); changed(); };
+$('cat').onchange = e => {
+  const initialBooks=st.example&&st.items.every((it,i)=>it.src===EXAMPLE[i][0]&&it.title===EXAMPLE[i][1]&&it.sub===EXAMPLE[i][2]);
+  if(initialBooks&&e.target.value!=='books'){
+    checkpoint();history.at(-1).cat=st.cat;
+    st.items=blankItems();
+  }
+  st.cat=e.target.value;syncSettings();buildSlots();changed();
+};
 for (const id of ['noun','heading','subtitle','hashtag']) $(id).oninput = e => { st[id] = e.target.value; if (id==='noun') syncSettings(); changed(); };
 $('nums').onchange = e => { st.nums = e.target.checked; changed(); };
 
 let activeSlot = 0, pickFor = 0, clearArmed = false;
 async function setImage(i, file){
-  try { st.items[i].src = await fileToSrc(file); buildSlots(); changed(); }
+  const target=st.items[i];
+  try {
+    const src=await fileToSrc(file);
+    if(!st.items.includes(target))return;
+    checkpoint();target.src=src;buildSlots();changed();
+    $('t'+st.items.indexOf(target)).focus({preventScroll:true});
+  }
   catch (err) { $('status').textContent = err.message; }
 }
 /* ---------- cover search ---------- */
@@ -572,7 +644,9 @@ const COUNTRIES = {us:'US store', gb:'UK store', in:'India store', it:'Italy sto
 const LANGS = {en:'English', es:'Español', it:'Italiano', fr:'Français', de:'Deutsch', pt:'Português', el:'Ελληνικά', ja:'日本語', ko:'한국어', hi:'हिन्दी', ru:'Русский', pl:'Polski', nl:'Nederlands', sv:'Svenska'};
 const autoSource = () => ({books:'openlibrary', albums:'itunes_album', games:'wikipedia', films:'wikipedia', tv:'tvmaze'})[st.cat] || 'wikipedia';
 const qs = o => new URLSearchParams(o).toString();
-async function getJSON(url){ const r = await fetch(url); if (!r.ok) throw new Error(`the search service answered ${r.status}`); return r.json(); }
+async function getJSON(url){ const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  let r;try{r=await fetch(url,{signal:controller.signal})}finally{clearTimeout(timeout)} if (!r.ok) throw new Error(`the search service answered ${r.status}`); return r.json(); }
 const big = u => u.replace(/\/\d+x\d+bb\./, '/1000x1000bb.');
 async function searchCovers(src, q, opt){
   if (src === 'openlibrary') {
@@ -640,32 +714,45 @@ let openPanel = -1;
 function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 function buildSlots(){
+  openPanel=-1;
   const box = $('slots'); box.textContent = '';
   const cat = CATS[st.cat];
   st.items.forEach((it, i) => {
     const row = document.createElement('div'); row.className = 'slot'; row.tabIndex = -1;
     row.innerHTML = `<div class="n">${i+1}</div>
-      <div class="thumb" role="button" tabindex="0" aria-label="Upload a cover for slot ${i+1}">Add cover</div>
+      <button type="button" class="thumb" aria-label="Upload a cover for slot ${i+1}">Add cover</button>
       <div class="fields"><input type="text" id="t${i}" aria-label="Title ${i+1}" placeholder="Title, then Enter"><input type="text" id="s${i}" aria-label="${cat.sub} ${i+1}" placeholder="${cat.sub}"></div>
       <div class="acts"><div class="mv"><button class="ib up" aria-label="Move up">↑</button><button class="ib dn" aria-label="Move down">↓</button><button class="ib x" aria-label="Clear slot">✕</button></div><button class="ib srch">Search</button></div>`;
     const th = row.querySelector('.thumb');
-    if (it.src) { th.classList.add('has'); th.style.backgroundImage = `url("${it.src}")`; }
+    if (it.src) { th.classList.add('has'); th.style.backgroundImage = 'url('+JSON.stringify(coverSource(it.src))+')'; }
     const open = () => { pickFor = i; $('file').value = ''; $('file').click(); };
-    th.onclick = open; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+    th.onclick=open;
+    for(const btn of row.querySelectorAll('.acts button')){
+      btn.setAttribute('aria-label',(btn.getAttribute('aria-label')||'Search for a cover in slot')+' '+(i+1));
+    }
     const t = row.querySelector(`#t${i}`), s = row.querySelector(`#s${i}`);
     t.value = it.title; s.value = it.sub;
-    t.oninput = () => { it.title = t.value; changed(); };
-    s.oninput = () => { it.sub = s.value; changed(); };
+    for(const [input,key] of [[t,'title'],[s,'sub']]){
+      let editing=false;
+      input.onblur=()=>editing=false;
+      input.oninput=()=>{
+        if(!editing){checkpoint();editing=true}
+        if(key==='title'&&EXAMPLE.some(([src,title,sub])=>it.src===src&&it.title===title&&it.sub===sub)){
+          it.sub=s.value='';it.src='';th.style.backgroundImage='';th.classList.remove('has');
+        }
+        it[key]=input.value;changed();
+      };
+    }
     const enter = e => { if (e.key === 'Enter') { e.preventDefault(); showPanel(row, i, true); } };
     t.onkeydown = enter; s.onkeydown = enter;
     row.querySelector('.acts .srch').onclick = () => { if (openPanel === i) { openPanel = -1; row.querySelector('.panel')?.remove(); } else showPanel(row, i, true); };
     row.addEventListener('focusin', () => { activeSlot = i; });
     row.addEventListener('pointerdown', () => { activeSlot = i; });
     row.querySelector('.up').disabled = i === 0; row.querySelector('.dn').disabled = i === 8;
-    const swap = (a,b) => { [st.items[a], st.items[b]] = [st.items[b], st.items[a]]; openPanel = -1; buildSlots(); changed(); };
+    const swap = (a,b) => { checkpoint(); [st.items[a], st.items[b]] = [st.items[b], st.items[a]]; buildSlots(); changed(); const dir=b>a?".dn":".up";const dest=$("slots").children[b].querySelector(dir);(dest.disabled?$("t"+b):dest).focus(); };
     row.querySelector('.up').onclick = () => swap(i, i-1);
     row.querySelector('.dn').onclick = () => swap(i, i+1);
-    row.querySelector('.x').onclick = () => { st.items[i] = {src:'', title:'', sub:''}; openPanel = -1; buildSlots(); changed(); };
+    row.querySelector('.x').onclick = () => { checkpoint(); st.items[i] = {src:'', title:'', sub:''}; openPanel = -1; buildSlots(); changed(); $('t'+i).focus(); };
     row.addEventListener('dragover', e => { e.preventDefault(); row.classList.add('drag'); });
     row.addEventListener('dragleave', () => row.classList.remove('drag'));
     row.addEventListener('drop', e => { e.preventDefault(); row.classList.remove('drag'); const f = [...(e.dataTransfer?.files||[])].find(f => f.type.startsWith('image/')); if (f) setImage(i, f); });
@@ -695,31 +782,36 @@ function showPanel(row, i, run){
   };
   syncX();
   xsel.onchange = () => { if (sel.value === 'wikipedia') st.wlang = xsel.value; else st.country = xsel.value; persist(); runSearch(); };
-  const stat = el('div','pstat'); const res = el('div','results');
+  const stat = el('div','pstat'); stat.setAttribute('role','status'); const res = el('div','results');
   panel.append(form, stat, res); row.appendChild(panel);
   let token = 0;
   const pick = r => {
+    checkpoint();
+    if(EXAMPLE.some(([src,title])=>it.src===src&&it.title===title)&&!r.edition&&r.title!==it.title){it.title='';it.sub=''}
     it.src = r.full;
+    if(imgCache.get(it.src)?.failed)imgCache.delete(it.src);
     if (!r.edition) { if (!it.title.trim()) it.title = r.title || ''; if (!it.sub.trim() && r.sub) it.sub = r.sub; }
-    if (st.example) { st.example = false; $('exampleNote').hidden = true; }
     openPanel = -1; buildSlots(); changed();
+    $('t'+i).focus({preventScroll:true});
     $('status').textContent = `Cover set for slot ${i+1}.`;
   };
   const show = (list, label) => {
     res.textContent = '';
     stat.textContent = list.length ? label : 'No covers found. Try fewer words, add the author or artist, or switch the source.';
-    list.forEach(r => {
+    list.forEach((r,index) => {
+      const card=el('div','result-card');
       const b = el('button','res'); b.type = 'button'; b.title = r.edition ? 'Use this edition' : `Use ${r.title}`;
+      card.appendChild(b); b.setAttribute('aria-label', r.edition?'Use cover '+(index+1):[r.title,r.sub,r.meta].filter(Boolean).join(', '));
       const im = el('img'); im.loading = 'lazy'; im.alt = '';
-      im.onerror = () => { if (r.alt && im.src !== r.alt) { im.src = r.alt; r.full = r.alt; } else if (r.hideBroken) b.remove(); };
+      im.onerror = () => { if (r.alt && im.src !== r.alt) { im.src = r.alt; r.full = r.alt; } else {card.remove();if(!res.childElementCount)stat.textContent='No available images. Try a different source or upload a file.'} };
       im.src = r.thumb; b.appendChild(im);
       if (!r.edition) { b.appendChild(el('b', null, r.title)); const meta = [r.sub, r.meta].filter(Boolean).join(' · '); if (meta) b.appendChild(el('small', null, meta)); }
-      if (r.key) { const m = el('span','more','Other editions'); m.setAttribute('role','button'); m.tabIndex = 0;
+      if (r.key) { const m = el('button','ib more','Other editions'); m.setAttribute('aria-label','Other editions of '+r.title);
         const ed = async e => { e.stopPropagation(); e.preventDefault(); const my = ++token; stat.textContent = 'Loading editions…';
           try { const l = await editionCovers(r.key); if (my === token) show(l, `${l.length} edition covers for ${r.title}. Pick one.`); } catch (err) { if (my === token) stat.textContent = err.message || 'Could not load editions.'; } };
-        m.onclick = ed; m.onkeydown = e => { if (e.key === 'Enter') ed(e); }; b.appendChild(m); }
+        m.onclick = ed; card.appendChild(m); }
       b.onclick = () => pick(r);
-      res.appendChild(b);
+      res.appendChild(card);
     });
   };
   const runSearch = async () => {
@@ -727,11 +819,17 @@ function showPanel(row, i, run){
     if (!xsel.hidden) { if (sel.value === 'wikipedia') st.wlang = xsel.value; else st.country = xsel.value; persist(); }
     const my = ++token; stat.textContent = `Searching ${SOURCES[sel.value]}…`; res.textContent = '';
     try { const l = await searchCovers(sel.value, text, {country:st.country, lang:st.wlang}); if (my === token) show(l, (l.note ? l.note + ' ' : '') + `${l.length} results from ${SOURCES[sel.value]}. Click a cover to use it.`); }
-    catch (err) { if (my === token) stat.textContent = 'Search failed: ' + (err.message || 'network error') + '. Check your connection, or try another source.'; }
+    catch (err) {
+      if(my!==token)return;
+      const reason=err.name==='AbortError'?'the service took too long':err.message||'network error';
+      stat.textContent='Search failed ('+reason+'). '+(location.protocol==='file:'?'Some services block local files. ':'')+'Try another source or upload the image.';
+    }
   };
   form.onsubmit = e => { e.preventDefault(); runSearch(); };
   sel.onchange = () => { syncX(); if (q.value.trim()) runSearch(); else q.focus(); };
-  if (run && q.value) runSearch(); else q.focus();
+  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){openPanel=-1;panel.remove();row.querySelector('.acts .srch').focus()}});
+  q.focus();
+  if (run && q.value) runSearch();
 }
 $('file').onchange = e => { const f = e.target.files?.[0]; if (f) setImage(pickFor, f); };
 document.addEventListener('paste', e => {
@@ -740,39 +838,57 @@ document.addEventListener('paste', e => {
 });
 $('clear').onclick = () => {
   if (!clearArmed) { clearArmed = true; $('clear').textContent = 'Click again to clear all nine'; setTimeout(() => { clearArmed = false; $('clear').textContent = 'Clear all'; }, 4000); return; }
-  clearArmed = false; $('clear').textContent = 'Clear all'; st.items = blankItems(); st.example = false; syncSettings(); buildSlots(); changed();
+  checkpoint();clearArmed = false; $('clear').textContent = 'Clear all'; st.items = blankItems(); st.example = false; syncSettings(); buildSlots(); changed();
 };
-// Editing the example marks it as the viewer's own list
-document.addEventListener('input', () => { if (st.example) { st.example = false; $('exampleNote').hidden = true; persist(); } }, true);
-
 /* ---------- export ---------- */
-const fname = () => heading().replace(/[^\w]+/g,'_').replace(/^_|_$/g,'').toLowerCase() + '.png';
-function toBlob(){ render(); return new Promise(r => { try { cv.toBlob(r, 'image/png'); } catch { r(null); } }); }
-let downloads = null;
-(async () => { try { downloads = await window.claude?.use?.('downloads'); } catch { downloads = null; } })();
-$('save').onclick = async () => {
-  const blob = await toBlob();
-  if (!blob) { $('status').textContent = 'The image could not be generated. Try removing the last cover you added.'; return; }
-  if (downloads) {
-    try { await downloads.save({filename: fname(), data: blob}); $('status').textContent = 'Saved.'; return; }
-    catch (err) { if (err?.code === 'declined') { $('status').textContent = 'Save cancelled.'; return; } if (err?.code === 'rate_limited') { $('status').textContent = 'A save prompt is already open.'; return; } }
-  }
-  if (!window.claude) {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname(); document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); $('status').textContent = 'Saved to your downloads.'; return;
-  }
-  showModal(blob);
+const fname = () => (heading().replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_|_$/g,'').toLowerCase() || 'my9') + '.png';
+async function exportPoster(preview){
+  const controls=[$('open'),$('save'),$('quickSave')];
+  controls.forEach(b=>b.disabled=true);
+  $('status').textContent='Preparing poster…';
+  try{
+    await fontsReady;
+    // If the editor changed while an image decoded, wait for the new image too.
+    do{
+      render();
+      await Promise.all(st.items.map(it=>imgCache.get(it.src)?.ready));
+    }while(st.items.some(it=>it.src&&!imgCache.has(it.src)));
+    render();
+    if(broken().length)return;
+    const filename=fname();
+    const blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));
+    if(!blob)throw new Error();
+    const url=URL.createObjectURL(blob);
+    if(preview){
+      $('modalImg').src=url;
+      $('modalImg').alt=cv.getAttribute('aria-label');
+      $('modalImg').classList.remove('large');
+      $('magnify').textContent='Actual size';
+      $('modal').showModal();
+      $('modal').onclose=()=>{$('modalImg').removeAttribute('src');URL.revokeObjectURL(url)};
+    }else{
+      const a=document.createElement('a');a.href=url;a.download=filename;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+    }
+    $('status').textContent=preview?'':'PNG ready. Check your downloads.';
+  }catch{
+    $('status').textContent='Could not create the image. Replace the last cover or try a smaller file.';
+  }finally{controls.forEach(b=>b.disabled=false)}
+}
+$('save').onclick=()=>exportPoster(false);
+$('quickSave').onclick=()=>{$('preview').scrollIntoView();exportPoster(false)};
+$('open').onclick=()=>exportPoster(true);
+$('closeModal').onclick=()=>$('modal').close();
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
+$('magnify').onclick=$('modalImg').onclick=()=>{
+  const large=$('modalImg').classList.toggle('large');
+  $('magnify').textContent=large?'Fit poster':'Actual size';
 };
-$('open').onclick = async () => { const b = await toBlob(); if (b) showModal(b); };
-let modalUrl = '';
-function showModal(blob){ if (modalUrl) URL.revokeObjectURL(modalUrl); modalUrl = URL.createObjectURL(blob); $('modalImg').src = modalUrl; $('modal').hidden = false; $('closeModal').focus(); }
-$('closeModal').onclick = () => { $('modal').hidden = true; };
-$('modal').onclick = e => { if (e.target === $('modal')) $('modal').hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').hidden = true; });
 
 syncSettings(); buildSlots(); render();
 const faces = ['400 20px "Archivo Black"','400 16px Archivo','600 16px Archivo','800 16px Archivo','400 16px "Space Mono"','700 16px "Space Mono"','600 16px Fraunces','800 16px Fraunces','italic 400 16px Fraunces','500 16px "DM Sans"','700 16px "DM Sans"','400 16px Monoton','400 16px "Press Start 2P"','400 20px "Special Elite"','400 16px "Courier Prime"','700 16px "Courier Prime"','500 20px "Cormorant Garamond"','600 20px "Cormorant Garamond"','italic 500 20px "Cormorant Garamond"','400 14px Jost','500 14px Jost','400 16px "Josefin Sans"','700 16px "Josefin Sans"','400 20px VT323','500 14px "IBM Plex Mono"','600 14px "IBM Plex Mono"'];
-Promise.all(faces.map(f => document.fonts.load(f).catch(() => null))).then(schedule);
+const fontsReady=Promise.all(faces.map(f => document.fonts.load(f).catch(() => null))).then(()=>document.fonts.ready).then(schedule);
 document.fonts.ready.then(schedule);
 })();
 </script>
